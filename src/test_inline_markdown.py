@@ -1,6 +1,8 @@
 import unittest
 
 from inline_markdown import (
+    extract_markdown_images,
+    extract_markdown_links,
     split_nodes_delimiter,
 )
 from textnode import TextNode, TextType
@@ -85,6 +87,43 @@ class TestInlineMarkdown(unittest.TestCase):
             ],
             new_nodes,
         )
+
+    def test_extract_markdown_image(self):
+        matches = extract_markdown_images(
+            "This is text with an ![image](https://i.imgur.com/zjjcJKZ.png)"
+        )
+        self.assertListEqual([("image", "https://i.imgur.com/zjjcJKZ.png")], matches)
+
+    def test_extract_markdown_link(self):
+        self.assertListEqual(
+            [("to boot dev", "https://www.boot.dev")],
+            extract_markdown_links("This is a link [to boot dev](https://www.boot.dev)"),
+        )
+
+    def test_extract_images_and_links_in_order(self):
+        text = (
+            "[first link](/one) ![first image](/one.png) "
+            "![second image](/two.png)[second link](/two?x=1#section)"
+        )
+        self.assertListEqual(
+            [("first image", "/one.png"), ("second image", "/two.png")],
+            extract_markdown_images(text),
+        )
+        self.assertListEqual(
+            [("first link", "/one"), ("second link", "/two?x=1#section")],
+            extract_markdown_links(text),
+        )
+
+    def test_extract_empty_labels(self):
+        text = "![](/image.png) [](/page)"
+        self.assertListEqual([("", "/image.png")], extract_markdown_images(text))
+        self.assertListEqual([("", "/page")], extract_markdown_links(text))
+
+    def test_extract_no_matches(self):
+        for text in ("", "plain text", "[reference][id]", "![unclosed](/path"):
+            with self.subTest(text=text):
+                self.assertListEqual([], extract_markdown_images(text))
+                self.assertListEqual([], extract_markdown_links(text))
 
 
 if __name__ == "__main__":
