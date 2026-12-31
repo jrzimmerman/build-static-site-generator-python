@@ -4,6 +4,8 @@ from inline_markdown import (
     extract_markdown_images,
     extract_markdown_links,
     split_nodes_delimiter,
+    split_nodes_image,
+    split_nodes_link,
 )
 from textnode import TextNode, TextType
 
@@ -124,6 +126,252 @@ class TestInlineMarkdown(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertListEqual([], extract_markdown_images(text))
                 self.assertListEqual([], extract_markdown_links(text))
+
+    def test_split_images(self):
+        node = TextNode(
+            "This is text with an ![image](https://i.imgur.com/zjjcJKZ.png) and another ![second image](https://i.imgur.com/3elNhQu.png)",
+            TextType.TEXT,
+        )
+        self.assertListEqual(
+            [
+                TextNode("This is text with an ", TextType.TEXT),
+                TextNode("image", TextType.IMAGE, "https://i.imgur.com/zjjcJKZ.png"),
+                TextNode(" and another ", TextType.TEXT),
+                TextNode(
+                    "second image", TextType.IMAGE, "https://i.imgur.com/3elNhQu.png"
+                ),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_none(self):
+        node = TextNode("just plain text", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("just plain text", TextType.TEXT),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_non_text_unchanged(self):
+        node = TextNode("![one](/1)", TextType.CODE)
+        self.assertListEqual([node], split_nodes_image([node]))
+
+    def test_split_image_only(self):
+        node = TextNode("![one](/1)", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.IMAGE, "/1"),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_at_start(self):
+        node = TextNode("![one](/1) after", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.IMAGE, "/1"),
+                TextNode(" after", TextType.TEXT),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_at_end(self):
+        node = TextNode("before ![one](/1)", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("before ", TextType.TEXT),
+                TextNode("one", TextType.IMAGE, "/1"),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_multiple(self):
+        node = TextNode("A ![one](/1) B ![two](/2) C", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("A ", TextType.TEXT),
+                TextNode("one", TextType.IMAGE, "/1"),
+                TextNode(" B ", TextType.TEXT),
+                TextNode("two", TextType.IMAGE, "/2"),
+                TextNode(" C", TextType.TEXT),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_adjacent(self):
+        node = TextNode("![one](/1)![two](/2)", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.IMAGE, "/1"),
+                TextNode("two", TextType.IMAGE, "/2"),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_repeated(self):
+        node = TextNode("![one](/1) and ![one](/1) end", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.IMAGE, "/1"),
+                TextNode(" and ", TextType.TEXT),
+                TextNode("one", TextType.IMAGE, "/1"),
+                TextNode(" end", TextType.TEXT),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_ignores_link(self):
+        node = TextNode("[other](/o) and ![one](/1)", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("[other](/o) and ", TextType.TEXT),
+                TextNode("one", TextType.IMAGE, "/1"),
+            ],
+            split_nodes_image([node]),
+        )
+
+    def test_split_image_several_nodes(self):
+        nodes = [
+            TextNode("A ![one](/1)", TextType.TEXT),
+            TextNode("bold", TextType.BOLD),
+            TextNode("plain", TextType.TEXT),
+            TextNode("![two](/2) B", TextType.TEXT),
+        ]
+        self.assertListEqual(
+            [
+                TextNode("A ", TextType.TEXT),
+                TextNode("one", TextType.IMAGE, "/1"),
+                TextNode("bold", TextType.BOLD),
+                TextNode("plain", TextType.TEXT),
+                TextNode("two", TextType.IMAGE, "/2"),
+                TextNode(" B", TextType.TEXT),
+            ],
+            split_nodes_image(nodes),
+        )
+
+    def test_split_links(self):
+        node = TextNode(
+            "This is text with a link [to boot dev](https://www.boot.dev) and [to youtube](https://www.youtube.com/@bootdotdev)",
+            TextType.TEXT,
+        )
+        self.assertListEqual(
+            [
+                TextNode("This is text with a link ", TextType.TEXT),
+                TextNode("to boot dev", TextType.LINK, "https://www.boot.dev"),
+                TextNode(" and ", TextType.TEXT),
+                TextNode(
+                    "to youtube", TextType.LINK, "https://www.youtube.com/@bootdotdev"
+                ),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_none(self):
+        node = TextNode("just plain text", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("just plain text", TextType.TEXT),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_non_text_unchanged(self):
+        node = TextNode("[one](/1)", TextType.CODE)
+        self.assertListEqual([node], split_nodes_link([node]))
+
+    def test_split_link_only(self):
+        node = TextNode("[one](/1)", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.LINK, "/1"),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_at_start(self):
+        node = TextNode("[one](/1) after", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.LINK, "/1"),
+                TextNode(" after", TextType.TEXT),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_at_end(self):
+        node = TextNode("before [one](/1)", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("before ", TextType.TEXT),
+                TextNode("one", TextType.LINK, "/1"),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_multiple(self):
+        node = TextNode("A [one](/1) B [two](/2) C", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("A ", TextType.TEXT),
+                TextNode("one", TextType.LINK, "/1"),
+                TextNode(" B ", TextType.TEXT),
+                TextNode("two", TextType.LINK, "/2"),
+                TextNode(" C", TextType.TEXT),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_adjacent(self):
+        node = TextNode("[one](/1)[two](/2)", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.LINK, "/1"),
+                TextNode("two", TextType.LINK, "/2"),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_repeated(self):
+        node = TextNode("[one](/1) and [one](/1) end", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.LINK, "/1"),
+                TextNode(" and ", TextType.TEXT),
+                TextNode("one", TextType.LINK, "/1"),
+                TextNode(" end", TextType.TEXT),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_ignores_image(self):
+        node = TextNode("![other](/o) and [one](/1)", TextType.TEXT)
+        self.assertListEqual(
+            [
+                TextNode("![other](/o) and ", TextType.TEXT),
+                TextNode("one", TextType.LINK, "/1"),
+            ],
+            split_nodes_link([node]),
+        )
+
+    def test_split_link_several_nodes(self):
+        nodes = [
+            TextNode("A [one](/1)", TextType.TEXT),
+            TextNode("bold", TextType.BOLD),
+            TextNode("plain", TextType.TEXT),
+            TextNode("[two](/2) B", TextType.TEXT),
+        ]
+        self.assertListEqual(
+            [
+                TextNode("A ", TextType.TEXT),
+                TextNode("one", TextType.LINK, "/1"),
+                TextNode("bold", TextType.BOLD),
+                TextNode("plain", TextType.TEXT),
+                TextNode("two", TextType.LINK, "/2"),
+                TextNode(" B", TextType.TEXT),
+            ],
+            split_nodes_link(nodes),
+        )
 
 
 if __name__ == "__main__":
