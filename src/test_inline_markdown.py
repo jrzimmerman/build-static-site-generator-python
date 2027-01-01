@@ -6,6 +6,7 @@ from inline_markdown import (
     split_nodes_delimiter,
     split_nodes_image,
     split_nodes_link,
+    text_to_textnodes,
 )
 from textnode import TextNode, TextType
 
@@ -372,6 +373,83 @@ class TestInlineMarkdown(unittest.TestCase):
             ],
             split_nodes_link(nodes),
         )
+
+    def test_text_to_textnodes(self):
+        text = (
+            "This is **text** with an _italic_ word and a `code block` and an "
+            "![obi wan image](https://i.imgur.com/fJRm4Vk.jpeg) and a "
+            "[link](https://boot.dev)"
+        )
+        self.assertListEqual(
+            [
+                TextNode("This is ", TextType.TEXT),
+                TextNode("text", TextType.BOLD),
+                TextNode(" with an ", TextType.TEXT),
+                TextNode("italic", TextType.ITALIC),
+                TextNode(" word and a ", TextType.TEXT),
+                TextNode("code block", TextType.CODE),
+                TextNode(" and an ", TextType.TEXT),
+                TextNode(
+                    "obi wan image",
+                    TextType.IMAGE,
+                    "https://i.imgur.com/fJRm4Vk.jpeg",
+                ),
+                TextNode(" and a ", TextType.TEXT),
+                TextNode("link", TextType.LINK, "https://boot.dev"),
+            ],
+            text_to_textnodes(text),
+        )
+
+    def test_text_to_textnodes_plain_text(self):
+        self.assertListEqual(
+            [TextNode("just plain text", TextType.TEXT)],
+            text_to_textnodes("just plain text"),
+        )
+
+    def test_text_to_textnodes_empty(self):
+        self.assertListEqual([], text_to_textnodes(""))
+
+    def test_text_to_textnodes_code_keeps_markdown_literal(self):
+        for code in ("my_var_name", "2 ** 3", "[one](/1)", "![one](/1)"):
+            with self.subTest(code=code):
+                self.assertListEqual(
+                    [
+                        TextNode("Use ", TextType.TEXT),
+                        TextNode(code, TextType.CODE),
+                        TextNode(" here", TextType.TEXT),
+                    ],
+                    text_to_textnodes(f"Use `{code}` here"),
+                )
+
+    def test_text_to_textnodes_underscores_in_urls(self):
+        self.assertListEqual(
+            [
+                TextNode("A ", TextType.TEXT),
+                TextNode("link", TextType.LINK, "https://example.com/some_page_name"),
+                TextNode(" and ", TextType.TEXT),
+                TextNode("image", TextType.IMAGE, "/my_cat_photo.png"),
+            ],
+            text_to_textnodes(
+                "A [link](https://example.com/some_page_name)"
+                " and ![image](/my_cat_photo.png)"
+            ),
+        )
+
+    def test_text_to_textnodes_image_and_link_same_label_and_url(self):
+        self.assertListEqual(
+            [
+                TextNode("one", TextType.IMAGE, "/1"),
+                TextNode(" and ", TextType.TEXT),
+                TextNode("one", TextType.LINK, "/1"),
+            ],
+            text_to_textnodes("![one](/1) and [one](/1)"),
+        )
+
+    def test_text_to_textnodes_unclosed_delimiter(self):
+        for text in ("**oops", "_oops", "`oops"):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    text_to_textnodes(text)
 
 
 if __name__ == "__main__":

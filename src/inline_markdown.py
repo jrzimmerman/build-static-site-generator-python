@@ -76,3 +76,16 @@ def split_nodes_link(old_nodes: list[TextNode]) -> list[TextNode]:
         if text != "":
             new_nodes.append(TextNode(text, TextType.TEXT))
     return new_nodes
+
+
+def text_to_textnodes(text: str) -> list[TextNode]:
+    nodes = [TextNode(text, TextType.TEXT)]
+    # Code goes first so its contents stay literal
+    nodes = split_nodes_delimiter(nodes, "`", TextType.CODE)
+    # Images go before links, since ![a](b) contains [a](b)
+    nodes = split_nodes_image(nodes)
+    nodes = split_nodes_link(nodes)
+    nodes = split_nodes_delimiter(nodes, "**", TextType.BOLD)
+    # Italic goes after images and links so underscores in URLs are safe
+    nodes = split_nodes_delimiter(nodes, "_", TextType.ITALIC)
+    return nodes
